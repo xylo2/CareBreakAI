@@ -11,7 +11,10 @@ test("manifest.json, licence GPL v3, i18n et accessibilité", () => {
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.default_locale, "en");
   assert.deepEqual(manifest.permissions, ["alarms", "storage"]);
-  assert.deepEqual(manifest.content_scripts.at(0).js, ["care_break_ui.js", "care_break.js", "content.js"]);
+  assert.deepEqual(
+    manifest.content_scripts.at(0).js,
+    ["care_break_icons.js", "care_break_ui.js", "care_break.js", "content.js"]
+  );
 
   const en = JSON.parse(fs.readFileSync(path.join(EXT_DIR, "_locales", "en", "messages.json"), "utf-8"));
   const expectedKeys = Object.keys(en);
@@ -22,7 +25,7 @@ test("manifest.json, licence GPL v3, i18n et accessibilité", () => {
 
   assert.ok(fs.readFileSync(path.join(EXT_DIR, "LICENSE"), "utf-8").includes("GNU GENERAL PUBLIC LICENSE"));
   const jsFiles = [
-    "background.js", "care_break_ui.js", "care_break.js", "content.js", "popup.js",
+    "background.js", "care_break_icons.js", "care_break_ui.js", "care_break.js", "content.js", "popup.js",
     "tests/helpers.js", "tests/background.test.js", "tests/care_break.test.js",
     "tests/content.test.js", "tests/popup.test.js"
   ];
@@ -31,9 +34,9 @@ test("manifest.json, licence GPL v3, i18n et accessibilité", () => {
   }
 
   assert.ok(fs.readFileSync(path.join(EXT_DIR, "styles.css"), "utf-8").includes(":focus-visible"));
+  assert.ok(fs.readFileSync(path.join(EXT_DIR, "meal_pill.css"), "utf-8").includes(":focus-visible"));
   assert.ok(fs.readFileSync(path.join(EXT_DIR, "popup.html"), "utf-8").includes('aria-live="polite"'));
 });
-
 test("GlobalCareBreak et CareBreakUI : alertes, DOM, drag-and-drop et minuteur", () => {
   const { sandbox, allNodes, timers, winListeners, savedStorage } = createDomSandbox({
     alertEyes: "👀 Augenpause (20-20-20)",
@@ -78,7 +81,6 @@ test("GlobalCareBreak et CareBreakUI : alertes, DOM, drag-and-drop et minuteur",
   assert.deepEqual(Array.from(guard.getActiveAlerts().map((a) => a.type)), ["lunch", "drink", "move", "posture", "eyes"]);
   guard.syncDom();
   guard.syncDom();
-
   const stack = allNodes.find((n) => n.className === "gmc-break-stack");
   const fsHost = { children: [], appendChild(c) { this.children.push(c); c.parentNode = this; } };
   sandbox.document.fullscreenElement = fsHost;
@@ -112,6 +114,7 @@ test("GlobalCareBreak et CareBreakUI : alertes, DOM, drag-and-drop et minuteur",
   guard.setStackPosition({ x: 10, y: 10 });
   guard.applyStackPosition(stack);
   guard.ui.makeStackDraggable({ __gmcDragBound: false });
+  assert.equal(guard.getAlertSvg("move"), "");
   guard.setStackPosition(null);
   sandbox.window = savedWin;
 
@@ -129,7 +132,6 @@ test("GlobalCareBreak et CareBreakUI : alertes, DOM, drag-and-drop et minuteur",
 
   allNodes.find((n) => n.dataset.gmcBreakType === "move").children.at(1).children.at(0).listeners.click();
   assert.ok(acked.includes("move"));
-
   fakeDate = new Date(2026, 10, 24, 20, 30, 0);
   guard.setState({ dinnerWindowStart: fakeNow - 35 * 60_000 });
   assert.deepEqual(Array.from(guard.getActiveAlerts().map((a) => a.type)), ["dinner", "winddown", "drink", "move", "posture", "eyes"]);

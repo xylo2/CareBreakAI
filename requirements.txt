@@ -1,1 +1,2 @@
 nodeenv>=1.9.1
+tests-runner @ git+https://github.com/xylo2/TestsRunner.git

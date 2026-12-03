@@ -31,11 +31,12 @@
       "matches": ["<all_urls>"],
       "all_frames": false,
       "js": [
+        "care_break_icons.js",
         "care_break_ui.js",
         "care_break.js",
         "content.js"
       ],
-      "css": ["styles.css"],
+      "css": ["styles.css", "meal_pill.css"],
       "run_at": "document_idle"
     }
   ]

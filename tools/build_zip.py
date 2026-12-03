@@ -1,4 +1,5 @@
-# Commandes pip à exécuter : Aucune dépendance externe requise (bibliothèque standard uniquement)
+"""Génération des archives ZIP de publication (Chrome, Edge, Firefox)."""
+
 from __future__ import annotations
 
 import json
@@ -17,12 +18,14 @@ DIST_DIR: Path = ROOT_DIR / "dist"
 
 INCLUDE_FILES: List[str] = [
     "background.js",
+    "care_break_icons.js",
     "care_break_ui.js",
     "care_break.js",
     "content.js",
     "popup.html",
     "popup.js",
     "styles.css",
+    "meal_pill.css",
     "LICENSE",
 ]
 
@@ -33,11 +36,13 @@ INCLUDE_DIRS: List[str] = [
 
 
 def load_base_manifest(root_dir: Path = ROOT_DIR) -> Dict[str, Any]:
+    """Charge et parse le fichier manifest.json de référence."""
     manifest_path = root_dir / "manifest.json"
     return json.loads(manifest_path.read_text(encoding="utf-8"))
 
 
 def make_firefox_manifest(base_manifest: Dict[str, Any]) -> Dict[str, Any]:
+    """Adapte le manifeste Manifest V3 aux exigences Firefox AMO."""
     ff_manifest: Dict[str, Any] = json.loads(json.dumps(base_manifest))
     ff_manifest["background"] = {"scripts": ["background.js"]}
     ff_manifest["browser_specific_settings"] = {
@@ -47,12 +52,20 @@ def make_firefox_manifest(base_manifest: Dict[str, Any]) -> Dict[str, Any]:
         }
     }
     return ff_manifest
-
-
-def write_extension_zip(zip_path: Path, manifest_data: Dict[str, Any], root_dir: Path = ROOT_DIR) -> None:
+def write_extension_zip(
+    zip_path: Path,
+    manifest_data: Dict[str, Any],
+    root_dir: Path = ROOT_DIR,
+) -> None:
+    """Empaquette le manifeste et les ressources dans une archive ZIP."""
     zip_path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("manifest.json", json.dumps(manifest_data, ensure_ascii=False, indent=2) + "\n")
+    with zipfile.ZipFile(
+        zip_path, "w", compression=zipfile.ZIP_DEFLATED
+    ) as zf:
+        manifest_txt = (
+            json.dumps(manifest_data, ensure_ascii=False, indent=2) + "\n"
+        )
+        zf.writestr("manifest.json", manifest_txt)
         for rel_file in INCLUDE_FILES:
             src_file = root_dir / rel_file
             if src_file.is_file():
@@ -63,10 +76,14 @@ def write_extension_zip(zip_path: Path, manifest_data: Dict[str, Any], root_dir:
                 continue
             for item in sorted(src_dir.rglob("*")):
                 if item.is_file():
-                    zf.write(item, arcname=item.relative_to(root_dir).as_posix())
+                    arc = item.relative_to(root_dir).as_posix()
+                    zf.write(item, arcname=arc)
 
 
-def build_all(root_dir: Path = ROOT_DIR, dist_dir: Path = DIST_DIR) -> Dict[str, Path]:
+def build_all(
+    root_dir: Path = ROOT_DIR, dist_dir: Path = DIST_DIR
+) -> Dict[str, Path]:
+    """Construit les packages ZIP complets pour Chrome/Edge et Firefox."""
     repair_repo_urls(root_dir)
     base_manifest = load_base_manifest(root_dir)
     version = str(base_manifest.get("version", "1.0.0"))
@@ -75,7 +92,8 @@ def build_all(root_dir: Path = ROOT_DIR, dist_dir: Path = DIST_DIR) -> Dict[str,
     firefox_zip = dist_dir / f"carebreak-firefox-v{version}.zip"
 
     write_extension_zip(chrome_zip, base_manifest, root_dir)
-    write_extension_zip(firefox_zip, make_firefox_manifest(base_manifest), root_dir)
+    ff_manifest = make_firefox_manifest(base_manifest)
+    write_extension_zip(firefox_zip, ff_manifest, root_dir)
 
     return {"chrome": chrome_zip, "firefox": firefox_zip}
 

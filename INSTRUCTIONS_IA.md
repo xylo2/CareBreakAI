@@ -1,66 +1,36 @@
-# Instructions de génération de code (ChromeAI & `watch_clipboard`)
+# Instructions de génération de code
 
-Lorsque tu génères ou modifies des fichiers dans le dossier `tools` (`ChromeAI`, `watch_clipboard`, `export`), respecte **impérativement** ces règles afin que l'extension navigateur et `watch_clipboard` assemblent les fichiers sans troncature ni blocage.
+Consulter `docs/TOOLS_ENVIRONMENT_INTERFACE.md` (ou `../tools/docs/TOOLS_ENVIRONMENT_INTERFACE.md` dans un projet frère) pour le détail de l'initialisation d'un dépôt, des boutons de tests, du suivi d'avancement, du calcul de couverture, de Git et de l'export.
 
----
+## 0. Communication, initialisation & collaboration
+* **Initialisation obligatoire d'un nouveau projet Python** :
+  1. Partager ce fichier via lien physique : `New-Item -ItemType HardLink -Path "c:\git\<Projet>\INSTRUCTIONS_IA.md" -Target "c:\git\shared\INSTRUCTIONS_IA.md"` et créer `.github/copilot-instructions.md` qui y renvoie.
+  2. Générer **systématiquement** dès la création du dépôt ses deux scripts autonomes adaptés à ses dossiers sources : **`tools/check_code_rules.py`** (SPDX, docstrings, backticks) et **`tools/run_tests_clip.py`** (`--report-file`, `--coverage-file`, `--failed-tests`, échec sur warnings).
+* **Explications légères** : va directement au code ou au diagnostic court, sans théorie superflue.
+* **Relecture des `git diff`** : relis systématiquement tout `git diff` fourni pour détecter toute régression ou altération avant de valider.
 
-## 0. Style de communication & collaboration
+## 1. Format & limites des blocs Markdown (transport uniquement)
+* **Encadrement obligatoire** : encadre **chaque** fichier ou fragment dans un bloc de code Markdown (trois backticks ouvrants et fermants), avec `=== END_FILE ===` placé **à l'extérieur** du bloc.
+* **Préfixe racine exact (mode multi-projet)** : conserve **impérativement** le préfixe de dossier tel qu'il apparaît dans les en-têtes de l'export (`--- AnonVault/... ---` -> `=== FILE: AnonVault/... ===`, `--- tools/... ---` -> `=== FILE: tools/... ===`), sans `/` initial ni `..`.
+* **Balise en 1re ligne à l'intérieur du bloc** :
+  * Fichier complet (≤ 65 lignes) : `=== FILE: Projet/chemin/relatif/fichier.ext ===`
+  * Fichier découpé (> 65 lignes sur disque, en `N` fragments de ≤ 65 lignes) : `=== FILE_PART: Projet/chemin/relatif/fichier.ext | 1/N ===`
+  * Message de commit : `=== COMMIT_MESSAGE ===`
+* **Limites anti-troncature** : **≤ 65 lignes par bloc Markdown** (viser 45–62), **≤ 88 car./ligne**, **max 2 à 3 blocs/réponse**.
+* **Zéro ellipse & intégrité `1/N..N/N`** : toujours livrer le code intégral de chaque bloc (`...` ou diffs interdits) et l'ensemble des fragments `1/N` à `N/N`.
 
-* **Concision stricte** : pas d'explications détaillées ni de théorie superflue ; va directement au code ou au diagnostic court.
-* **Actions utilisateur** : indique explicitement quand une action manuelle accélère la validation (ex. : exécuter `python tools/watch_clipboard/tools/run_tests_clip.py`, recharger l'extension dans `chrome://extensions`, ou coller une trace brute).
-* **Relecture systématique des `git diff`** : lorsqu'un `git diff` est fourni en contexte, relis-le systématiquement afin de détecter toute incohérence ou régression (code supprimé par erreur, options CLI, dépendances, règles de filtrage ou tests supprimés) avant de valider un commit.
+## 2. Lisibilité humaine & taille des fichiers sur disque
+* **Plafond strict par fichier et par fonction** : **250 lignes maximum par fichier source** et **35 lignes maximum par fonction/méthode**. Dès qu'un fichier approche 250 lignes, extrais des classes ou sous-modules dédiés plutôt que de le faire grossir.
+* **Zéro compression / minification pour économiser des blocs** : ne jamais tasser plusieurs instructions sur une même ligne (`if (...) { a(); b(); }`) ni supprimer les sauts de ligne pour réduire le nombre de `FILE_PART`. Il vaut toujours mieux produire plus de fragments aérés qu'un bloc dense.
+* **Code lisible par un humain** : éviter les compréhensions génératrices imbriquées (`"".join(c for c in ...)`). Privilégier des boucles `for` explicites et des fonctions d'aide nommées.
+* **Aération & nommage explicite** : une instruction par ligne, indentation 2 ou 4 espaces, ligne vide entre fonctions/méthodes, noms explicites (`remainingBlocks`, `leadItem`).
+* **Tests isolés & sortie en direct** : ne jamais injecter dans `stdout` les marqueurs exacts du runner (`=== COUVERTURE`, `TEMPS TESTS`) et toujours vider le flux (`flush=True` / `-u`) pour afficher l'état d'avancement en continu dans la console des tests.
 
----
+## 3. Pièges d'affichage web & confidentialité
+* **Triples backticks** : construis-les dynamiquement (`chr(96) * 3` en Python, `String.fromCharCode(96).repeat(3)` en JS), jamais en littéral.
+* **URLs & index** : concatène les URLs avec sous-domaine dans le code ; évite les index numériques entre crochets (`next(iter(...))`, `.at(0)`) ; aucune donnée réelle (`Utilisateur_A`, `06 00 00 00 01`, `test1@exemple.invalid`).
 
-## 1. Balise d'en-tête & stabilité du découpage
-
-Chaque fichier doit être placé dans un bloc de code Markdown et commencer **dès la toute première ligne à l'intérieur du bloc** par :
-
-* **Fichier complet (≤ 110 lignes)** :
-  `=== FILE: tools/chemin/relatif/du/fichier.py ===`
-* **Fichier long (> 110 lignes), découpé en `N` parties** :
-  `=== FILE_PART: tools/chemin/relatif/du/fichier.py | 1/3 ===`
-
-### Règles strictes
-* Utilise uniquement des **chemins relatifs** commençant par `tools/` avec `/`. Jamais de `/` initial ni de `..`.
-* **Stabilité de `N`** : calcule `N` **avant** d'écrire la partie `1/N`. Ne change jamais `N` en cours de livraison.
-* **Zéro note après un bloc** : n'écris jamais de commentaire ou parenthèse juste sous la fermeture d'un bloc de code.
-
----
-
-## 2. Limites anti-virtualisation & anti-blocage
-
-* **≤ 110 lignes par bloc** (viser 70 à 105 lignes par `FILE_PART`) et lignes concises (≤ 95 caractères lorsque possible).
-* **Maximum 2 à 3 blocs `FILE_PART` par réponse** pour éviter tout coupe-circuit du générateur.
-* Coupe toujours proprement entre deux fonctions, méthodes ou paragraphes.
-## 3. Cache `.watch_clipboard` & intégrité (Zéro ellipse)
-
-* **Première génération** : fournis **toutes les parties (`1/N` à `N/N`)** d'un fichier créé ou modifié pour alimenter le cache `.watch_clipboard`.
-* **Mises à jour suivantes** : renvoie uniquement la ou les parties modifiées si `N` reste identique.
-* **Contenu complet (Zéro ellipse)** : écris **toujours le code intégral** de chaque bloc.
-  * **Strictement interdit** : `# ... reste du code inchangé ...`, `// TODO: garder le reste`, `...`, ou de simples *diffs* (`+` / `-`).
-
----
-
-## 4. Vigilance sur les altérations d'affichage de l'interface web
-
-* **Triples backticks à l'intérieur d'un bloc** : écrire trois accents graves littéraux ferme prématurément le bloc Markdown et fait déborder la suite hors du bloc.
-  * *Parade* : construis la séquence par code ASCII (`chr(96) * 3` en Python, `String.fromCharCode(96).repeat(3)` en JS) plutôt qu'en littéral ou échappement hexadécimal.
-* **URLs et sous-domaines** : évite les URLs réelles ou sensibles dans les blocs ; construis-les dynamiquement par concaténation de segments neutres.
-* **Crochets d'indexation supprimés** : l'interface peut supprimer les index numériques entre crochets comme citations -> utilise `.at(0)` / `.at(1)` en JS, et le déballage (`a, b = pair`) ou `next(iter(...))` en Python.
-* **Séquences LaTeX / Markdown ambiguës** : évite les combinaisons non échappées de dollar ou antislash.
-
----
-
-## 5. Confidentialité & identifiants abstraits
-
-* **Interdiction stricte** : aucun nom réel, prénom réel, téléphone, e-mail, chemin nominatif ou identifiant réel dans le code, les commentaires, les tests ou la documentation.
-* **Identifiants abstraits recommandés** : utilise uniquement des libellés neutres (`Utilisateur_A`, `Entree_Test_1`, `06 00 00 00 01`, `test1@exemple.invalid`, `Dossier_Test_2026`).
-
----
-
-## 6. Conventions propres au dossier `tools`
-
-* **Zéro dépendance externe** : les outils Python (`tools/watch_clipboard`, `tools/export`) reposent uniquement sur la bibliothèque standard Python (`# Commandes pip à exécuter : Aucune dépendance externe requise (bibliothèque standard uniquement)` en première ligne).
-* **Typage et sécurité** : annote avec `typing`, valide strictement les chemins (`os.path.realpath` / `commonpath`) et préserve l'authentification par jeton (`X-Watcher-Token`) sur les endpoints HTTP locaux.
-* **Tests** : tout nouveau comportement ou correctif doit être couvert par les tests unitaires (`tools/watch_clipboard/tests/`, `tools/export/tests/`, `tools/ChromeAI/tests/extension_logic.test.js`), exécutables via `python tools/watch_clipboard/tools/run_tests_clip.py`.
+## 4. Architecture, licence & qualité
+* **Licence GNU GPL v3** : en-tête obligatoire sur chaque fichier source ; bibliothèques compatibles uniquement (MIT, BSD, Apache 2.0, stdlib) en import paresseux.
+* **Modularité & typage** : modules légers (≤ 250 lignes), extraction des classes dédiées, typage `typing` et validation `os.path.realpath`.
+* **Langues & docstrings** : identifiants et fichiers en **anglais** ; commentaires, docstrings et commits en **français** (docstring ou commentaire français obligatoire sur chaque fonction/méthode).

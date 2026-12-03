@@ -1,0 +1,7 @@
+[tool.tests-runner]
+require_spdx = false
+extra_excluded_dirs = ["dist", "packages", "icons"]
+
+[tool.tests-runner.url_replacements]
+"https://githubusercontent.com/xylo2/CareBreakAI/main/PRIVACY.md)" = "https://githubusercontent.com/xylo2/CareBreakAI/main/PRIVACY.md)"
+"https://www.google.com/webstore/devconsole)" = "https://www.google.com/webstore/devconsole)"
