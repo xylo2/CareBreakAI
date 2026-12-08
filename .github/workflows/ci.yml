@@ -11,7 +11,22 @@ permissions:
   contents: read
 
 jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Audit code quality & URLs
+        run: python tools/run_tests_clip.py --no-clipboard --audit-only
+
   test-and-build:
+    needs: quality
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -28,7 +43,7 @@ jobs:
           node-version: "22"
 
       - name: Run unit tests & V8 coverage
-        run: python tools/run_tests_clip.py --no-clipboard
+        run: python tools/run_tests_clip.py --no-clipboard --skip-audit
 
       - name: Build store packages & assets
         run: |
